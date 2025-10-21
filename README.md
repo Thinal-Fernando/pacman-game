@@ -42,7 +42,7 @@ This project recreates the nostalgic arcade experience, featuring AI-controlled 
   <img src="assets/pacman_demo.gif" alt="Game Demo" />
 </p>
 
-Check out the live Snake Game here 👉 [Play Pacman Game](https://thinal-fernando.github.io/pacman-game/)
+Check out the live Game here 👉 [Play Pacman Game](https://thinal-fernando.github.io/pacman-game/)
 
 
 <br>
