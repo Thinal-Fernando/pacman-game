@@ -70,6 +70,9 @@ const initialMap = [
 let cloneMap = (source) => source.map((row) => row.slice())
 let map = cloneMap(initialMap)
 
+//The board is narrower than the canvas, so we need to shift it right to centre it.
+let mapOffsetX = (canvas.width - initialMap[0].length * oneBlockSize) / 2
+
 let randomCornersForGhosts = [
     { x: 1 * oneBlockSize, y: 1 * oneBlockSize },
     { x: 1 * oneBlockSize, y: (map.length - 2) * oneBlockSize },
@@ -197,12 +200,15 @@ let draw = () => {
         return
 
     }
+    canvasContext.save()
+    canvasContext.translate(mapOffsetX, 0)
     drawWalls()
     drawFood()
     pacman.draw()
     drawScore()
     drawGhosts()
     drawLives()
+    canvasContext.restore()
     if (gameState === STATE_OVER) {
         drawGameOver()
     }
