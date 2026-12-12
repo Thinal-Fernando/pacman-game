@@ -13,9 +13,14 @@ class Ghost {
         this.range = range
         this.randomCornerIndex = Math.floor(Math.random() * 4)
         this.target = randomCornersForGhosts[this.randomCornerIndex];
-        setInterval(() => {
+        this.wanderTimer = setInterval(() => {
             this.changeRandomDirection();
         }, 5000);
+    }
+
+    //Stops this ghost's wander timer so a discarded ghost doesn't keep ticking.
+    destroy() {
+        clearInterval(this.wanderTimer);
     }
 
     process() {

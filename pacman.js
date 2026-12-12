@@ -10,9 +10,14 @@ class Pacman {
         this.currentFrame = 1
         this.frameCount = 7
 
-        setInterval(() => {
+        this.animationTimer = setInterval(() => {
             this.changeAnimation()
         }, 100)
+    }
+
+    //Stops this Pacman's animation timer so a discarded Pacman doesn't keep ticking.
+    destroy() {
+        clearInterval(this.animationTimer)
     }
 
     process() {

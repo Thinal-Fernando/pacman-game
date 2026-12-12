@@ -8,7 +8,10 @@ let createRect = (x, y, width, height, color) => {
     canvasContext.fillStyle = color
     canvasContext.fillRect(x, y, width, height)
 }
-let gameStarted = false
+const STATE_START = 0
+const STATE_PLAYING = 1
+const STATE_OVER = 2
+let gameState = STATE_START
 let oneBlockSize = 20
 let wallColor = '#342DCA'
 let wallInnerColor = 'black'
@@ -16,9 +19,11 @@ let foodColour = "#FEB897"
 let wallSpaceWidth = oneBlockSize / 1.6
 let wallOffset = (oneBlockSize - wallSpaceWidth) / 2
 let score = 0;
+let pacman = null
 let ghosts = []
 let ghostCount = 4
-let lives = 3
+let startingLives = 3
+let lives = startingLives
 let count = 0
 
 const direction_up = 3
@@ -35,7 +40,7 @@ let ghostImageLocations = [
     { x: 176, y: 121 },
 ]
 
-let map = [
+const initialMap = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
     [1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1],
@@ -61,6 +66,10 @@ let map = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
+//The board Pacman eats from. Always a fresh copy, so a restart gets all its food back.
+let cloneMap = (source) => source.map((row) => row.slice())
+let map = cloneMap(initialMap)
+
 let randomCornersForGhosts = [
     { x: 1 * oneBlockSize, y: 1 * oneBlockSize },
     { x: 1 * oneBlockSize, y: (map.length - 2) * oneBlockSize },
@@ -72,7 +81,7 @@ let randomCornersForGhosts = [
 let gameLoop = () => {
     draw()
     count++
-    if (gameStarted) {
+    if (gameState === STATE_PLAYING) {
         update()
     }
 }
@@ -84,35 +93,45 @@ let update = () => {
         ghosts[i].process()
     }
     if (pacman.checkGhostCollision()) {
-        console.log("hit")
-        restartGame()
+        loseLife()
     }
 }
 
-let restartGame = () => {
+//Losing one life just repositions everyone. Losing the last one ends the game.
+let loseLife = () => {
+    lives--
+    if (lives <= 0) {
+        lives = 0
+        gameOver()
+        return
+    }
     createNewPacman()
     createGhosts()
-    lives--
-    if (lives === 0) {
-        gameOver()
-    }
 }
 
 let gameOver = () => {
-    drawGameOver()
-    clearInterval(gameInterval)
-    gameStarted = false
+    gameState = STATE_OVER
+}
 
+//Clears every trace of the finished game so the next one starts clean.
+let startGame = () => {
+    score = 0
+    lives = startingLives
+    map = cloneMap(initialMap)
+    createNewPacman()
+    createGhosts()
+    gameState = STATE_PLAYING
 }
 
 let drawGameOver = () => {
+    createRect(0, 0, canvas.width, canvas.height, "rgba(0, 0, 0, 0.75)")
     canvasContext.font = "40px VT323";
     canvasContext.fillStyle = "white";
-    canvasContext.textAlign = "left";
-    canvasContext.fillText("Game Over!", 140, 210)
-    canvasContext.fillText("Press Space To Restart", 70, 245)
-
-
+    canvasContext.textAlign = "center";
+    canvasContext.fillText("Game Over!", canvas.width / 2, 210)
+    if (Math.floor(count / 20) % 2 === 0) {
+        canvasContext.fillText("Press Space To Restart", canvas.width / 2, 245)
+    }
 }
 
 let drawFood = () => {
@@ -161,7 +180,7 @@ let drawGhosts = () => {
 
 let draw = () => {
     createRect(0, 0, canvas.width, canvas.height, wallInnerColor)
-    if (!gameStarted) {
+    if (gameState === STATE_START) {
         let img = document.getElementById("startImage")
         let imgWidth = 300
         let imgHeight = 300
@@ -184,8 +203,10 @@ let draw = () => {
     drawScore()
     drawGhosts()
     drawLives()
+    if (gameState === STATE_OVER) {
+        drawGameOver()
+    }
 }
-let gameInterval = setInterval(gameLoop, 30)
 
 let drawWalls = () => {
     for (let i = 0; i < map.length; i++) {
@@ -216,10 +237,14 @@ let drawWalls = () => {
 }
 
 let createNewPacman = () => {
+    if (pacman) {
+        pacman.destroy()
+    }
     pacman = new Pacman(oneBlockSize, oneBlockSize, oneBlockSize, oneBlockSize, oneBlockSize / 5);
 }
 
 let createGhosts = () => {
+    ghosts.forEach((ghost) => ghost.destroy());
     ghosts = [];
     for (let i = 0; i < ghostCount; i++) {
         let startX = 9 * oneBlockSize
@@ -252,6 +277,9 @@ createNewPacman()
 createGhosts()
 gameLoop()
 
+//One loop drives the whole game for the page's lifetime. gameState decides what it does.
+let gameInterval = setInterval(gameLoop, 30)
+
 window.addEventListener("keydown", (event) => {
     let key = event.key
 
@@ -267,7 +295,9 @@ window.addEventListener("keydown", (event) => {
         } else if (key === "ArrowDown" || key === "s") {
             pacman.nextDirection = direction_down;
         } else if (key === " ") {
-            gameStarted = true
+            if (gameState !== STATE_PLAYING) {
+                startGame()
+            }
         }
 
     }, 1)
