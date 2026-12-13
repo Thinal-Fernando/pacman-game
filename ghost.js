@@ -11,6 +11,8 @@ class Ghost {
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         this.range = range
+        this.stuckFrames = 0
+        this.escapeFrames = 0
         this.randomCornerIndex = Math.floor(Math.random() * 4)
         this.target = randomCornersForGhosts[this.randomCornerIndex];
         this.wanderTimer = setInterval(() => {
@@ -24,17 +26,61 @@ class Ghost {
     }
 
     process() {
+        let startX = this.x;
+        let startY = this.y;
+
         if (this.isInRange()) {
             this.target = pacman;
         } else {
             this.target = randomCornersForGhosts[this.randomCornerIndex];
         }
-        this.changeDirection();
+
+        //While escaping, ignore the path finder. It would just steer straight back into the wall.
+        if (this.escapeFrames > 0) {
+            this.escapeFrames--;
+        } else {
+            this.changeDirection();
+        }
+
         this.moveForwards();
         if (this.checkCollision()) {
             this.undoLastMovement();
+        }
+
+        if (this.x === startX && this.y === startY) {
+            this.stuckFrames++;
+            if (this.stuckFrames >= stuckFrameLimit) {
+                this.escapeStuck();
+            }
+        } else {
+            this.stuckFrames = 0;
+        }
+    }
+
+    //A wedged ghost picks a direction it can actually move in and commits to it long
+    //enough to leave the cell, which gives the path finder a new starting point.
+    escapeStuck() {
+        let options = [];
+        let blockedDirection = this.direction;
+
+        for (let candidate of [direction_up, direction_down, direction_left, direction_right]) {
+            this.direction = candidate;
+            this.moveForwards();
+            let blocked = this.checkCollision();
+            this.undoLastMovement();
+            if (!blocked) {
+                options.push(candidate);
+            }
+        }
+
+        this.direction = blockedDirection;
+        this.stuckFrames = 0;
+        if (options.length === 0) {
             return;
         }
+
+        this.direction = options[Math.floor(Math.random() * options.length)];
+        this.escapeFrames = escapeFrameCount;
     }
 
 

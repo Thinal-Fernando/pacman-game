@@ -25,6 +25,10 @@ let ghostCount = 4
 let startingLives = 3
 let lives = startingLives
 let count = 0
+//A ghost that has not moved for this many frames is considered as stuck on a wall
+let stuckFrameLimit = 5
+//Frames an escaping ghost keeps its chosen direction. Enough to clear one whole cell - so that BFS can start from a new position
+let escapeFrameCount = 10
 
 const direction_up = 3
 const direction_down = 1
