@@ -100,6 +100,18 @@ let loadMap = (board) => {
 
 //The board is narrower than the canvas, so we need to shift it right to centre it.
 let mapOffsetX = (canvas.width - initialMap[0].length * oneBlockSize) / 2
+let boardWidth = initialMap[0].length * oneBlockSize
+let boardHeight = initialMap.length * oneBlockSize
+
+//The strip under the board is all the room the HUD gets, so everything in it is
+//laid out from measured text widths. Nothing may spill upwards onto the board.
+let hudFontSizes = [26, 22, 18, 15]
+let hudFont = hudFontSizes[0] + "px VT323"
+let hudBaseline = boardHeight + 32
+let hudGap = 14
+let livesIconSpacing = oneBlockSize + 4
+//Space is reserved for a full set of lives so the level text never shifts as lives are lost.
+let livesAreaWidth = startingLives * livesIconSpacing
 
 let randomCornersForGhosts = [
     { x: 1 * oneBlockSize, y: 1 * oneBlockSize },
@@ -205,24 +217,40 @@ let drawFood = () => {
     }
 }
 
+//Picks the largest HUD size whose text still fits beside the lives icons. Measuring
+//instead of assuming means the text can never grow into the icons or onto the board,
+//whatever the font's real character width turns out to be.
+let fitHudFont = () => {
+    let available = boardWidth - livesAreaWidth - hudGap * 2
+    for (let size of hudFontSizes) {
+        canvasContext.font = size + "px VT323"
+        let needed = canvasContext.measureText("Score: " + score).width +
+            canvasContext.measureText("Level: " + level).width
+        if (needed <= available) {
+            return size + "px VT323"
+        }
+    }
+    return hudFontSizes[hudFontSizes.length - 1] + "px VT323"
+}
+
 let drawScore = () => {
-    canvasContext.font = "40px VT323";
+    canvasContext.font = hudFont;
     canvasContext.fillStyle = "white";
     canvasContext.textAlign = "left";
-    canvasContext.fillText("Score: " + score, 10, 495);
+    canvasContext.fillText("Score: " + score, 0, hudBaseline);
 };
 
 let drawLevel = () => {
-    canvasContext.font = "40px VT323";
+    canvasContext.font = hudFont;
     canvasContext.fillStyle = "white";
-    canvasContext.textAlign = "left";
-    canvasContext.fillText("Level: " + level, 150, 495);
+    canvasContext.textAlign = "right";
+    canvasContext.fillText("Level: " + level, boardWidth - livesAreaWidth - hudGap, hudBaseline);
 };
 
 let drawLives = () => {
-    let iconSpacing = oneBlockSize + 8;
-    let livesX = 320;
-    let livesY = 470;
+    let iconSpacing = livesIconSpacing;
+    let livesX = boardWidth - lives * iconSpacing;
+    let livesY = boardHeight + 12;
 
     for (let i = 0; i < lives; i++) {
         canvasContext.drawImage(
@@ -265,6 +293,7 @@ let draw = () => {
         return
 
     }
+    hudFont = fitHudFont()
     canvasContext.save()
     canvasContext.translate(mapOffsetX, 0)
     drawWalls()
