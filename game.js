@@ -11,7 +11,17 @@ let createRect = (x, y, width, height, color) => {
 const STATE_START = 0
 const STATE_PLAYING = 1
 const STATE_OVER = 2
+const STATE_WON = 3
 let gameState = STATE_START
+
+//What the numbers in a map mean.
+const emptyCell = 0
+const wallCell = 1
+const foodCell = 2
+
+//Where createGhosts puts the ghosts. The generator keeps this block open.
+const ghostHouseCol = 9
+const ghostHouseRow = 10
 let oneBlockSize = 20
 let wallColor = '#342DCA'
 let wallInnerColor = 'black'
@@ -25,6 +35,11 @@ let ghostCount = 4
 let startingLives = 3
 let lives = startingLives
 let count = 0
+let level = 1
+let pelletsRemaining = 0
+//How long the level complete banner shows before the next maze loads.
+let levelBannerFrames = 50
+let levelBannerEndsAt = 0
 //A ghost that has not moved for this many frames is considered as stuck on a wall
 let stuckFrameLimit = 5
 //Frames an escaping ghost keeps its chosen direction. Enough to clear one whole cell - so that BFS can start from a new position
@@ -74,6 +89,15 @@ const initialMap = [
 let cloneMap = (source) => source.map((row) => row.slice())
 let map = cloneMap(initialMap)
 
+let countPellets = (board) => board.reduce(
+    (total, row) => total + row.filter((cell) => cell === foodCell).length, 0
+)
+
+let loadMap = (board) => {
+    map = board
+    pelletsRemaining = countPellets(board)
+}
+
 //The board is narrower than the canvas, so we need to shift it right to centre it.
 let mapOffsetX = (canvas.width - initialMap[0].length * oneBlockSize) / 2
 
@@ -90,12 +114,18 @@ let gameLoop = () => {
     count++
     if (gameState === STATE_PLAYING) {
         update()
+    } else if (gameState === STATE_WON && count >= levelBannerEndsAt) {
+        nextLevel()
     }
 }
 
 let update = () => {
     pacman.process()
     pacman.eat()
+    if (pelletsRemaining <= 0) {
+        winLevel()
+        return
+    }
     for (let i = 0; i < ghosts.length; i++) {
         ghosts[i].process()
     }
@@ -120,11 +150,26 @@ let gameOver = () => {
     gameState = STATE_OVER
 }
 
+let winLevel = () => {
+    gameState = STATE_WON
+    levelBannerEndsAt = count + levelBannerFrames
+}
+
+//Every level after the hand made first one is randomly generated.
+let nextLevel = () => {
+    level++
+    loadMap(generateMap(initialMap.length, initialMap[0].length))
+    createNewPacman()
+    createGhosts()
+    gameState = STATE_PLAYING
+}
+
 //Clears every trace of the finished game so the next one starts clean.
 let startGame = () => {
     score = 0
     lives = startingLives
-    map = cloneMap(initialMap)
+    level = 1
+    loadMap(cloneMap(initialMap))
     createNewPacman()
     createGhosts()
     gameState = STATE_PLAYING
@@ -139,6 +184,15 @@ let drawGameOver = () => {
     if (Math.floor(count / 20) % 2 === 0) {
         canvasContext.fillText("Press Space To Restart", canvas.width / 2, 245)
     }
+}
+
+let drawLevelComplete = () => {
+    createRect(0, 0, canvas.width, canvas.height, "rgba(0, 0, 0, 0.75)")
+    canvasContext.font = "40px VT323";
+    canvasContext.fillStyle = "white";
+    canvasContext.textAlign = "center";
+    canvasContext.fillText("Level " + level + " Complete!", canvas.width / 2, 210)
+    canvasContext.fillText("Get Ready...", canvas.width / 2, 245)
 }
 
 let drawFood = () => {
@@ -156,6 +210,13 @@ let drawScore = () => {
     canvasContext.fillStyle = "white";
     canvasContext.textAlign = "left";
     canvasContext.fillText("Score: " + score, 10, 495);
+};
+
+let drawLevel = () => {
+    canvasContext.font = "40px VT323";
+    canvasContext.fillStyle = "white";
+    canvasContext.textAlign = "left";
+    canvasContext.fillText("Level: " + level, 150, 495);
 };
 
 let drawLives = () => {
@@ -210,11 +271,15 @@ let draw = () => {
     drawFood()
     pacman.draw()
     drawScore()
+    drawLevel()
     drawGhosts()
     drawLives()
     canvasContext.restore()
     if (gameState === STATE_OVER) {
         drawGameOver()
+    }
+    if (gameState === STATE_WON) {
+        drawLevelComplete()
     }
 }
 
@@ -283,6 +348,7 @@ let createGhosts = () => {
 };
 
 
+loadMap(map)
 createNewPacman()
 createGhosts()
 gameLoop()
@@ -305,7 +371,9 @@ window.addEventListener("keydown", (event) => {
         } else if (key === "ArrowDown" || key === "s") {
             pacman.nextDirection = direction_down;
         } else if (key === " ") {
-            if (gameState !== STATE_PLAYING) {
+            if (gameState === STATE_WON) {
+                nextLevel()
+            } else if (gameState !== STATE_PLAYING) {
                 startGame()
             }
         }
